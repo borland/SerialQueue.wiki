@@ -51,7 +51,7 @@ Checks whether the currently-executing function is on this queue, and throw an O
 
 Provides useful extension methods for working with `IDispatchQueue`
 
-##### `public static T DispatchSync<T>(this IDispatchQueue queue, Func<T> func)`
+##### `T DispatchSync<T>(this IDispatchQueue queue, Func<T> func)`
 
 `DispatchSync` is nice, but it's pretty common to want to return the value of the function you're dispatching. This convenience method lets you do that in a single line:
 
