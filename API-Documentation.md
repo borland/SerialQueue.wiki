@@ -54,19 +54,21 @@ Provides useful extension methods for working with `IDispatchQueue`
 ##### `T DispatchSync<T>(this IDispatchQueue queue, Func<T> func)`
 
 `DispatchSync` is nice, but it's pretty common to want to return the value of the function you're dispatching. This convenience method lets you do that in a single line:
-
-    var result = m_queue.DispatchSync(() => m_items.Count);
-
+```c#
+var result = m_queue.DispatchSync(() => m_items.Count);
+```
 ### `public interface IDispatchQueue : IDisposable`
 
 The `SerialQueue` class implements the `IDispatchQueue` interface, which provides a basic abstraction over a queue. It is often very useful to create other kinds of queues linked to UI threads, other custom threads, etc so you can present your application code with a uniform interface by using the IDispatchQueue interface rather than a `SerialQueue` directly. For example, I have often used a `DispatcherQueue` in WPF apps, which is an implementation of `IDispatchQueue` that just forwards methods to the [WPF Dispatcher](https://msdn.microsoft.com/en-us/library/system.windows.threading.dispatcher(v=vs.110).aspx) (representing the UI thread).
 
 The `IDispatchQueue` interface requires these methods, which should behave in a similar fashion to the SerialQueue
 
-* `IDisposable DispatchAsync(Action action)`
-* `void DispatchSync(Action action)`
-* `IDisposable DispatchAfter(TimeSpan dueTime, Action action)`
-* `void VerifyQueue()`
+```c#
+IDisposable DispatchAsync(Action action)
+void DispatchSync(Action action)
+IDisposable DispatchAfter(TimeSpan dueTime, Action action)
+void VerifyQueue()
+```
 
 You may chose not to implement some of these methods (e.g. `VerifyQueue`) if you never need them
 
@@ -92,5 +94,7 @@ The serial queue uses this to create a timer. The timer doesn't have to be relat
 
 If you are creating your own implementation of `IThreadPool` and don't need any custom timer behaviour, please just use the default implementation which is:
 
-    public IDisposable Schedule(TimeSpan dueTime, Action action)
-    { return new Timer(_ => action(), null, dueTime, TimeSpan.FromMilliseconds(-1)); }
+```c#
+public IDisposable Schedule(TimeSpan dueTime, Action action)
+{ return new Timer(_ => action(), null, dueTime, TimeSpan.FromMilliseconds(-1)); }
+```
