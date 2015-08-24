@@ -1,8 +1,6 @@
-# Documentation Index
-
 * [Overview](#overview)
-* [API Documentation](api_docs)
-* [Advanced Use](advanced_use)
+* [API Documentation](API Documentation)
+* [Advanced Usage](Advanced Usage)
 
 # SerialQueue Overview
 <a name="overview"/> This project is a C# Implementation of a SerialQueue in the style of Apple's Grand Central Dispatch queues.
