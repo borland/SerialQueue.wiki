@@ -26,7 +26,10 @@ It is always safe to dispose this token, even if the async action has already ru
 
 Runs the given action on the queue.  
 Blocks until the action is fully complete.  
-Implementations reserve the right to run the action on a different thread (e.g WPF Dispatcher)
+
+If the queue is not currently busy processing asynchronous actions (a very common state), this should have the same performance characteristics as a simple lock, so it is often nice and convenient.  
+The `SerialQueue` guarantees the `action` will run on the calling thread (it will NOT thread-jump).  
+Other implementations of IDispatchQueue reserve the right to run the action on a different thread (e.g WPF Dispatcher)
 
 **Parameter** `action`: The function to run  
 
@@ -35,8 +38,8 @@ Implementations reserve the right to run the action on a different thread (e.g W
 Schedules the given action to run asynchronously on the queue after dueTime.  
 The function is not guaranteed to run at dueTime as the queue may be busy, it will run when next able.
 
-**Parameter** `dueTime`: Delay before running the action
-**Parameter** `action": The function to run
+**Parameter** `dueTime`: Delay before running the action  
+**Parameter** `action": The function to run  
 **Returns** A disposable token which you can use to cancel the async action if it has not run yet.  
 It is always safe to dispose this token, even if the async action has already run</returns>
 
@@ -83,8 +86,8 @@ The serial queue uses this to post an async action to the threadpool
 
 The serial queue uses this to create a timer. The timer doesn't have to be related to the the threadpool, it is only in the `IThreadPool` interface so the queue can have one dependency rather than 2.
 
-**Parameter** `dueTime`: When the timer should fire
-**Parameter** `action`: The function to run after the timer elapses
+**Parameter** `dueTime`: When the timer should fire  
+**Parameter** `action`: The function to run after the timer elapses  
 **Returns** A disposable token to cancel the timer
 
 If you are creating your own implementation of `IThreadPool` and don't need any custom timer behaviour, please just use the default implementation which is:
