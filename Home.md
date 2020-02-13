@@ -1,6 +1,6 @@
 * [Overview](#overview)
-* [API Documentation](API Documentation)
-* [Examples and Programming Models](Examples and Programming Models)
+* [[API Documentation]]
+* [[Examples and Programming Models]]
 
 # SerialQueue Overview
 <a name="overview"/> This project is a C# Implementation of a SerialQueue in the style of Apple's Grand Central Dispatch queues.
