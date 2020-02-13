@@ -2,17 +2,43 @@
 
 This class is the main purpose of the library. It represents a serial queue which will run all it's callbacks sequentially and safely (like a thread) but whose execution actually is performed on the OS threadpool.
 
-##### `SerialQueue()`
+##### `SerialQueue(string? name = null, SerialQueueFeatures features = SerialQueueFeatures.All)`
 
-This is the default constructor. It creates a serial queue backed by the default implementation of IThreadPool which just puts things into the CLR threadpool by calling `Task.Run`. This is usually what you want
+Constructs a new SerialQueue backed by the default TaskThreadPool. This is the default constructor which is intended for normal use
 
-##### `SerialQueue(IThreadPool threadpool)`
+**Parameter** `name`: An optional friendly name for this queue  
+**Parameter** `features`: You may opt-out of certain features in order to reduce overhead. You shouldn't need to do this except in extreme situations as shown by profiling 
+
+##### `SerialQueue(IThreadPool threadpool, string? name = null, SerialQueueFeatures features = SerialQueueFeatures.All)`
+
+Constructs a new SerialQueue backed by a custom ThreadPool implementation. This primarily exists to enable unit testing, however if you have a custom ThreadPool you could use it here
+
+**Parameter** `threadpool`: The threadpool to queue async actions to  
+**Parameter** `name`: An optional friendly name for this queue  
+**Parameter** `features`: You may opt-out of certain features in order to reduce overhead. You shouldn't need to do this except in extreme situations as shown by profiling 
 
 Constructor which allows you to specify a custom threadpool implementation for advanced scenarios. See `IThreadPool`
 
-##### `event EventHandler<UnhandledExceptionEventArgs> UnhandledException`
+##### `string? Name { get; }`
+
+Returns the friendly name (if one is set)
+
+##### `SerialQueueFeatures Features { get; }`
+
+Returns the enabled features this serial queue has
+
+##### `event EventHandler<UnhandledExceptionEventArgs>? UnhandledException`
 
 This event is raised whenever an asynchronous callback function (via `DispatchAsync` or `DispatchAfter`) throws an unhandled exception
+
+##### `static SerialQueue? Current`
+
+Returns the topmost queue that we are currently executing on, or null if we're not on any queue.  
+Note this only works for serial queues specifically, it doesn't generalize to any IDispatchQueue
+
+##### `void VerifyQueue()`
+
+Checks whether the currently-executing function is on this queue, and throw an OperationInvalidException if it is not
 
 ##### `IDisposable DispatchAsync(Action action)`
 
@@ -43,20 +69,47 @@ The function is not guaranteed to run at dueTime as the queue may be busy, it wi
 **Returns** A disposable token which you can use to cancel the async action if it has not run yet.  
 It is always safe to dispose this token, even if the async action has already run</returns>
 
-##### `void VerifyQueue()`
+##### `void Dispose()`
 
-Checks whether the currently-executing function is on this queue, and throw an OperationInvalidException if it is not
+Shuts down the queue. All unstarted async actions will be dropped, and any future attempts to call one of the Dispatch functions will throw an ObjectDisposedException
+
+### `public class DispatchQueueSynchronizationContext : SynchronizationContext`
+
+Enables capture of a serial queue as a SynchronizationContext for async/await.  
+You shouldn't need to interact with this class yourself
+
+##### `DispatchQueueSynchronizationContext(IDispatchQueue queue)`
+
+Constructs a new DispatchQueueSynchronizationContext wrapping the given queue
+
+**Parameter** `queue`: Queue to post actions to
+
+### `[Flags] enum SerialQueueFeatures`
+
+Use these to turn on and off various features of the serial queue for performance reasons
+
+**`None`**: Only basic functionality
+**`SynchronizationContext`**: If enabled, you may use this queue with async/await
+**`All`**: All features enabled
 
 ### `public static class IDispatchQueueExtensions`
 
-Provides useful extension methods for working with `IDispatchQueue`
+Useful extension methods for queues
 
-##### `T DispatchSync<T>(this IDispatchQueue queue, Func<T> func)`
+##### `static T DispatchSync<T>(this IDispatchQueue queue, Func<T> func)`
 
-`DispatchSync` is nice, but it's pretty common to want to return the value of the function you're dispatching. This convenience method lets you do that in a single line:
-```c#
-var result = m_queue.DispatchSync(() => m_items.Count);
-```
+A wrapper over DispatchSync that calls a value-producing function and returns it's result
+
+##### `static Task<T> DispatchAsync<T>(this IDispatchQueue queue, Func<T> func)`
+
+A wrapper over DispatchAsync that calls a value-producing function on the queue and returns it's result via a Task
+
+**Note:** the task "completes" on the dispatch queue, so if you use `ConfigureAwait(false)` or `TaskContinuationOptions.ExecuteSychronously`, you will still be running on the dispatch queue
+
+##### `static DispatchQueueAwaiter GetAwaiter(this IDispatchQueue queue)`
+
+This allows you await directly on a queue, which is handy for queue-jumping if you are already in the middle of an async method.
+
 ### `public interface IDispatchQueue : IDisposable`
 
 The `SerialQueue` class implements the `IDispatchQueue` interface, which provides a basic abstraction over a queue. It is often very useful to create other kinds of queues linked to UI threads, other custom threads, etc so you can present your application code with a uniform interface by using the IDispatchQueue interface rather than a `SerialQueue` directly. For example, I have often used a `DispatcherQueue` in WPF apps, which is an implementation of `IDispatchQueue` that just forwards methods to the [WPF Dispatcher](https://msdn.microsoft.com/en-us/library/system.windows.threading.dispatcher(v=vs.110).aspx) (representing the UI thread).
