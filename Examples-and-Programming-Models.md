@@ -50,7 +50,7 @@ class DataManager
 }
 ```
 
-Now, if this were a GCD serial queue in Objective-C or swift, we'd have to stop there, however this is C#, and we have `async`. The above example can be modified to return Tasks so is compatible with async/await, as follows:
+Now, if this were a GCD serial queue in Objective-C or swift, we'd have to stop there, however this is C#, and we have `async`. The above example can be modified to return a Task so is compatible with async/await. The naive force approach would effectively be to do this, which works well:
 
 ```c#
 public Task<object> GetAsync(string key)
@@ -60,7 +60,7 @@ public Task<object> GetAsync(string key)
     return tcs.Task;
 }
 
-public Task Set(string key, object item)
+public Task SetAsync(string key, object item)
 {
     var tcs = new TaskCompletionSource<bool>();
     m_queue.DispatchAsync(() => {
@@ -80,6 +80,36 @@ var inventory = await dataManager.GetAsync("inventory");
 var newInventory = Update(inventory);
 await dataManager.SetAsync("inventory", newInventory);
 ```
+
+Because (since 2.1.0) the SerialQueue has inbuilt support for async/await, and you can also await directly on the queue itself to jump to it, we can take that one level further, and produce this (which I hope you find compelling):
+
+```c#
+public async Task<object> GetAsync(string key)
+{
+    await m_queue; // get off whatever thread/queue we were on before and onto the serial queue
+    
+    return m_records[key];
+}
+
+public async Task SetAsync(string key, object item)
+{
+    await m_queue; // get off whatever thread/queue we were on before and onto the serial queue
+
+    m_records[key] = item;
+    var json = Serialize(m_records);
+    var data = Encoding.UTF8.GetBytes(json);
+   File.WriteAllBytes(m_filePath, data);
+}
+```
+
+And as above, the caller can still do this;
+
+```c#
+var inventory = await dataManager.GetAsync("inventory");
+var newInventory = Update(inventory);
+await dataManager.SetAsync("inventory", newInventory);
+```
+
 The default behaviour of the `await` operator is to capture the current `SynchronizationContext` and return on that. In laymans terms this means if you put the above code in your UI thread, it will all run on the UI thread, while the SerialQueue offloads the work to a background thread.
 
 The nice thing about a SerialQueue in this example (as opposed to just regular tasks) is that it still preserves the order of operations and ensures only one thing is running at a time so the underlying `m_records` and other private data won't get corrupted by race conditions
