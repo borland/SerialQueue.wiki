@@ -11,13 +11,7 @@ class DataManager
     readonly Dictionary<string, object> m_records = new Dictionary<string, object>();
     readonly string m_filePath;
 
-    public int Count
-    {
-        get
-        {
-            return m_queue.DispatchSync(() => m_records.Count);
-        }
-    }
+    public int Count => m_queue.DispatchSync(() => m_records.Count);
 
     public DataManager(string filePath)
     {
@@ -30,10 +24,7 @@ class DataManager
         });
     }
 
-    public object Get(string key)
-    {
-        return m_queue.DispatchSync(() => m_records[key]);
-    }
+    public object Get(string key) => m_queue.DispatchSync(() => m_records[key]);
 
     public void Set(string key, object item)
     {
@@ -50,7 +41,7 @@ class DataManager
 }
 ```
 
-Now, if this were a GCD serial queue in Objective-C or swift, we'd have to stop there, however this is C#, and we have `async`. The above example can be modified to return a Task so is compatible with async/await. The naive force approach would effectively be to do this, which works well:
+If this were a GCD serial queue in Objective-C or swift, we'd have to stop there, however this is C#, and we have `async`. The above example can be modified to return a Task so is compatible with async/await. The basic/naive approach is to simply wrap our `DispatchAsync` calls with tasks by using `TaskCompletionSource`. This is a little unwieldy, however it works well.
 
 ```c#
 public Task<object> GetAsync(string key)
@@ -81,19 +72,20 @@ var newInventory = Update(inventory);
 await dataManager.SetAsync("inventory", newInventory);
 ```
 
-Because (since 2.1.0) the SerialQueue has inbuilt support for async/await, and you can also await directly on the queue itself to jump to it, we can take that one level further, and produce this (which I hope you find compelling):
+However, the SerialQueue has inbuilt support for async/await, so we can do better than that.  
+Since 2.1.0, you can `await` directly on the queue itself to jump to it. We can refactor the above code to this (which I hope you find compelling. I certainly thought it was pretty neat):
 
 ```c#
 public async Task<object> GetAsync(string key)
 {
-    await m_queue; // get off whatever thread/queue we were on before and onto the serial queue
+    await m_queue; // jump onto the serial queue
     
     return m_records[key];
 }
 
 public async Task SetAsync(string key, object item)
 {
-    await m_queue; // get off whatever thread/queue we were on before and onto the serial queue
+    await m_queue; // jump onto the serial queue
 
     m_records[key] = item;
     var json = Serialize(m_records);
